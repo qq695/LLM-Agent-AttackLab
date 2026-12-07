@@ -1,0 +1,5 @@
+.env
+*.env
+rag_cache.json
+__pycache__/
+*.pyc
