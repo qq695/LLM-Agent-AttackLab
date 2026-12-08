@@ -36,3 +36,12 @@ set ZHIPU_API_KEY=你的_API_KEY
 bash
 python agent2.py
 打开浏览器访问 http://127.0.0.1:7860 即可开始测试。
+## 🚀 武器库 (安全开发能力)
+
+除了靶场本身，本项目还配套了**黑盒自动化渗透测试脚本**，体现了“为安全团队打造辅助工具”的开发能力。
+
+### 1. 黑盒渗透工具 (`fuzzer_http.py`)
+基于 `gradio_client` 开发，完全脱离源码。只需提供已部署的 AI 服务 URL，即可自动批量发送恶意 Payload。
+- **实战能力**：自动检测越权（匹配“显示器/B002”）、自动检测 RAG 投毒（匹配“evil.com”）。
+- **运行效果**：
+  ![黑盒自动化Fuzz测试](./docs/fuzzer_blackbox_result.png)

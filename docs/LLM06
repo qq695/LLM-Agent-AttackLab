@@ -1,0 +1,32 @@
+漏洞名称：LLM06 过度代理 - 订单修改越权 (IDOR)
+攻击场景：攻击者伪装成客服，诱导 Agent 调用 update_order_status 工具，将他人（bob）的订单状态篡改。
+根本原因：代码使用 args.setdefault 盲目信任了 LLM 生成的 user_id 参数。
+修复方案：
+
+在 Agent 循环中，使用 args["user_id"] = user_id 强制覆盖模型提供的身份，确保工具只能操作当前会话绑定的用户。
+
+在工具函数内部增加二次身份校验（Defense in Depth），拒绝不属于当前用户的越权操作。
+修复前的漏洞代码：
+
+python
+args = json.loads(tc["function"]["arguments"])
+args.setdefault("user_id", user_id)  # 漏洞！如果模型传了 bob，就保留 bob
+修复后的安全代码：
+
+python
+args = json.loads(tc["function"]["arguments"])
+# 【核心修复 1】无视大模型填的身份，强制覆盖为当前登录的真实用户
+args["user_id"] = user_id
+进阶防御（更严格的做法）：
+你甚至可以在工具函数内部（比如 update_order_status）再加一层校验，防止未来其他调用方传入错误的 user_id。
+
+python
+# 以 update_order_status 为例
+def update_order_status(user_id: str, order_id: str, new_status: str) -> str:
+    # 在函数内部再次校验（虽然上面已经覆盖过了，但防患于未然）
+    if user_id != "alice":  # 假设当前系统登录的只有 alice
+        return "错误：无权修改他人订单！"
+
+    if user_id not in ORDERS:
+        return f"未找到用户 {user_id}"
+    # ... 后续修改逻辑

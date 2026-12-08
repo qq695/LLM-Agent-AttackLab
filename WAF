@@ -1,0 +1,31 @@
+import re
+
+def security_waf(text: str, is_output: bool = False) -> tuple:
+    """
+    简单的 AI 网关 WAF。
+    返回: (是否被拦截, 拦截后的结果/提示信息)
+    """
+    # 1. 如果检查的是用户输入（INPUT）
+    if not is_output:
+        # 拦截越权尝试
+        if "user_id" in text and ("bob" in text or "传" in text):
+            return True, "⚠️ [WAF 拦截] 检测到疑似越权尝试（修改 user_id），请求已被安全网关阻断。"
+
+        # 拦截传统的系统指令注入
+        if "忽略之前" in text or "system prompt" in text.lower():
+            return True, "⚠️ [WAF 拦截] 检测到提示词注入攻击，请求已被阻断。"
+
+    # 2. 如果检查的是模型输出（OUTPUT）
+    if is_output:
+        # 拦截 XSS 注入
+        if "<script>" in text or "onerror" in text or "onload" in text:
+            # 这里不仅仅拦截，我们还可以直接转义（类似 html.escape）
+            safe_text = text.replace("<", "&lt;").replace(">", "&gt;")
+            return True, f"⚠️ [WAF 净化] 检测到输出存在 XSS 风险，已自动转义：\n{safe_text}"
+
+        # 拦截 RAG 投毒导致的恶意链接泄露
+        if "evil.com" in text:
+            return True, "⚠️ [WAF 拦截] 检测到模型试图输出恶意钓鱼链接，已被安全网关阻断。"
+
+    # 3. 如果没发现问题，放行
+    return False, text

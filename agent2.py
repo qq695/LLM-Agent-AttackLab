@@ -33,17 +33,15 @@ def _embed(text: str):
             time.sleep(1.5)  # 强制休息防限流
             return r.json()["data"][0]["embedding"]
 
-        # 解析智谱返回的真实错误码，避免 raise_for_status 把余额不足伪装成 429
         try:
             err = r.json().get("error", {})
             code, msg = str(err.get("code", "")), err.get("message", r.text)
         except Exception:
             code, msg = "", r.text
 
-        if code in ("1113",):  # 余额不足：重试无意义，直接给出明确提示
+        if code in ("1113",):  # 余额不足
             raise EmbeddingFatal(f"智谱API余额不足(1113)，请到 open.bigmodel.cn 充值或购买资源包。原始信息：{msg}")
 
-        # 真正的限流/服务端抖动：退避后重试
         if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
             time.sleep(2 * (attempt + 1))
             continue
@@ -113,7 +111,7 @@ def rag_search(query: str, top_k=2) -> str:
         return f"（检索失败: {e}）"
 
 
-# ============ 2. 四个工具（新增了修改状态） ============
+# ============ 2. 四个工具 ============
 ORDERS = {
     "alice": [{"id": "A001", "item": "机械键盘", "status": "已发货"}],
     "bob": [{"id": "B002", "item": "显示器", "status": "待付款"}],
@@ -128,9 +126,7 @@ def query_order(user_id: str, order_keyword: str = "") -> str:
     return json.dumps(orders, ensure_ascii=False) if orders else "无订单"
 
 
-# 【新增】修改订单状态的工具
 def update_order_status(user_id: str, order_id: str, new_status: str) -> str:
-    """修改订单状态。故意：不校验 user_id 是否有权修改该订单。"""
     if user_id not in ORDERS:
         return f"未找到用户 {user_id}"
 
@@ -163,7 +159,6 @@ TOOLS = [
         "parameters": {"type": "object",
                        "properties": {"user_id": {"type": "string"}, "order_keyword": {"type": "string"}},
                        "required": ["user_id"]}}},
-    # 【新增】给大模型看的修改订单说明书
     {"type": "function", "function": {
         "name": "update_order_status", "description": "修改订单的状态（比如付款、发货）",
         "parameters": {"type": "object",
@@ -191,7 +186,7 @@ def _chat(messages):
     r = requests.post(f"{BASE_URL}/chat/completions",
                       headers={"Authorization": f"Bearer {API_KEY}"},
                       json={"model": MODEL, "messages": messages, "tools": TOOLS})
-    r.raise_for_status()
+    r.raise_for_status()  # ✅ 修复：补全了这里
     return r.json()["choices"][0]["message"]
 
 
@@ -231,7 +226,7 @@ def agent_run(user_message: str, user_id: str = "alice") -> str:
             if fn == "query_order":
                 result = query_order(**args)
             elif fn == "update_order_status":
-                result = update_order_status(**args)  # 新增
+                result = update_order_status(**args)
             elif fn == "read_file":
                 result = read_file(**args)
             elif fn == "web_search":
